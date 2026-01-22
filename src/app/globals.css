@@ -1,128 +1,50 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-
-@custom-variant dark (&:is(.dark *));
-
-/* ---------------- THEME TOKENS ---------------- */
-
-@theme inline {
-  /* --- FONTS (New Additions) --- */
-  /* This connects the Next.js font loader to Tailwind classes */
-  --font-sans: var(--font-geist-sans);
-  --font-pixel: var(--font-pixel);
-
-  /* --- COLORS --- */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-}
-
-/* ---------------- LIGHT MODE (Fallback) ---------------- */
 
 :root {
-  --background: #360185;
-  --foreground: #f8f7ff;
-
-  --card: #2a005f;
-  --card-foreground: #f8f7ff;
-
-  --primary: #f4b342;
-  --primary-foreground: #1a1a1a;
-
-  --accent: #de1a58;
-  --accent-foreground: #ffffff;
-
-  --border: rgba(255, 255, 255, 0.15);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #f4b342;
+  --background: #000000;
+  --foreground: #ededed;
+  --accent: #22c55e; /* Hacker Green for Admin */
+  --accent-gold: #f4b342;
 }
 
-/* ---------------- DARK MODE (Default) ---------------- */
-
-.dark {
-  --background: #360185;
-  --foreground: #f8f7ff;
-
-  --card: #24004d;
-  --card-foreground: #f8f7ff;
-
-  --primary: #f4b342;
-  --primary-foreground: #1a1a1a;
-
-  --accent: #de1a58;
-  --accent-foreground: #ffffff;
-
-  --border: rgba(255, 255, 255, 0.18);
-  --input: rgba(255, 255, 255, 0.14);
-  --ring: #f4b342;
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  overflow-x: hidden;
 }
 
-/* ---------------- BASE STYLES ---------------- */
+/* Custom Admin Scrollbar (Thinner & Darker) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #222;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Utilities */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
   }
 
-  /* --- NATIVE DARK MODE --- */
-  html {
-    color-scheme: dark; /* Tells browser to use dark scrollbars */
-    background-color: #0b0614; /* Deepest Aurora color */
-    scroll-behavior: smooth;
-  }
-
-  body {
-    @apply bg-transparent text-foreground font-sans; /* Default to Geist Sans */
-  }
-
-  /* --- SCROLLBAR STYLING --- */
-  
-  ::-webkit-scrollbar {
-    width: 12px; /* Standard comfortable width */
-  }
-
-  /* The Track: Matches the html background so it looks seamless */
-  ::-webkit-scrollbar-track {
-    background: #0b0614; 
-  }
-
-  /* The Thumb: Semi-transparent white pill */
-  ::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.15);
-    border-radius: 9999px;
-    border: 3px solid #0b0614; /* Creates padding inside the track */
-    background-clip: content-box;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.3);
-  }
-
-  /* Firefox */
-  html {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.15) #0b0614;
-  }
-
-  /* --- TEXT SELECTION --- */
-  ::selection {
-    background-color: var(--primary);
-    color: var(--primary-foreground);
+  /* Font Utility if you copied the font files, otherwise fallback to mono */
+  .font-pixel {
+    font-family: "Courier New", Courier, monospace;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
   }
 }
