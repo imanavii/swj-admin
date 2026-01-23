@@ -1,97 +1,212 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { supabase } from "@/app/lib/supabase"
-import { Search, Check, ExternalLink, Loader2 } from "lucide-react"
+import { useState, useEffect } from "react";
+import { supabase } from "@/app/lib/supabase";
+import {
+  Search,
+  Check,
+  ExternalLink,
+  Loader2,
+  CheckCircle2,
+  RotateCcw,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardHeader,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 export default function VerifyPage() {
-  const [users, setUsers] = useState<any[]>([])
-  const [search, setSearch] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [users, setUsers] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"ALL" | "PENDING">("ALL");
 
   useEffect(() => {
-    fetchUsers()
-  }, [])
+    fetchUsers();
+  }, []);
 
   const fetchUsers = async () => {
+    // Fetch ALL users (don't filter in query so we can toggle view)
     const { data } = await supabase
       .from("registrations")
       .select("*")
-      .eq("is_verified", false) // Only show pending
-      .order("created_at", { ascending: false })
-    
-    if (data) setUsers(data)
-    setLoading(false)
-  }
+      .order("created_at", { ascending: false });
+    if (data) setUsers(data);
+    setLoading(false);
+  };
 
-  const verifyUser = async (id: string) => {
-    await supabase.from("registrations").update({ is_verified: true }).eq("id", id)
-    // Remove from list
-    setUsers(users.filter(u => u.id !== id))
-  }
+  const toggleVerify = async (id: string, status: boolean) => {
+    // Optimistic
+    setUsers(
+      users.map((u) => (u.id === id ? { ...u, is_verified: status } : u))
+    );
+    await supabase
+      .from("registrations")
+      .update({ is_verified: status })
+      .eq("id", id);
+  };
 
-  const filtered = users.filter(u => 
-    u.name?.toLowerCase().includes(search.toLowerCase()) || 
-    u.phone?.includes(search)
-  )
+  const filtered = users.filter((u) => {
+    const matchesSearch =
+      u.name?.toLowerCase().includes(search.toLowerCase()) ||
+      u.phone?.includes(search);
+    const matchesFilter = filter === "ALL" ? true : !u.is_verified;
+    return matchesSearch && matchesFilter;
+  });
 
-  if (loading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>
+  if (loading)
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#F4B342]" />
+      </div>
+    );
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-8">
+    <div className="space-y-8 pb-20">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row justify-between items-center gap-6">
         <div>
-          <h2 className="text-2xl font-bold">Pending Verification</h2>
-          <p className="text-sm text-white/50">{filtered.length} users waiting</p>
+          <h2 className="text-3xl font-bold tracking-tight text-white">
+            Payment Verification
+          </h2>
+          <p className="text-white/50">{filtered.length} visible</p>
         </div>
-        
-        <input 
-          placeholder="Search..." 
-          className="bg-[#1a1a1a] border border-white/20 rounded-lg px-4 py-2 text-sm w-64 outline-none focus:border-[#F4B342]"
-          onChange={(e) => setSearch(e.target.value)}
-        />
+
+        <div className="flex gap-4 w-full md:w-auto">
+          {/* FILTER TOGGLE */}
+          <div className="flex bg-[#1a1a1a] p-1 rounded-lg border border-white/10">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilter("ALL")}
+              className={`text-xs font-bold ${
+                filter === "ALL"
+                  ? "bg-white text-black hover:bg-white/90"
+                  : "text-white/50 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              All
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setFilter("PENDING")}
+              className={`text-xs font-bold ${
+                filter === "PENDING"
+                  ? "bg-[#F4B342] text-black hover:bg-[#F4B342]/90"
+                  : "text-white/50 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              Pending
+            </Button>
+          </div>
+
+          {/* SEARCH */}
+          <div className="relative flex-1 md:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
+            <Input
+              placeholder="Search..."
+              className="pl-9 bg-[#1a1a1a] border-white/20 text-white placeholder:text-white/30 focus:border-[#F4B342]"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filtered.map((user) => (
-            <div key={user.id} className="bg-[#1a1a1a] border border-white/10 p-5 rounded-xl hover:border-white/20 transition-all">
-                <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <h3 className="font-bold text-white">{user.name}</h3>
-                      <p className="text-xs text-white/50">{user.phone}</p>
-                    </div>
-                    <span className="text-xs font-mono bg-white/5 px-2 py-1 rounded text-white/40">
-                      UTR: {user.transaction_id}
-                    </span>
+          <Card
+            key={user.id}
+            className={`border transition-all ${
+              user.is_verified
+                ? "border-green-500/30 bg-green-950/10"
+                : "bg-[#1a1a1a] border-white/10 hover:border-white/20"
+            }`}
+          >
+            <CardHeader className="pb-3 border-b border-white/5">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <h3 className="font-bold text-lg leading-tight text-white">
+                    {user.name}
+                  </h3>
+                  <p className="text-xs text-white/50 font-mono">
+                    {user.phone}
+                  </p>
                 </div>
+                {user.is_verified ? (
+                  <Badge
+                    variant="outline"
+                    className="border-green-500 text-green-500 bg-green-500/10 gap-1 pl-1"
+                  >
+                    <CheckCircle2 className="w-3 h-3" /> VERIFIED
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-yellow-500 text-yellow-500 bg-yellow-500/10"
+                  >
+                    PENDING
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
 
-                {/* Screenshot Link */}
-                <a 
-                  href={user.screenshot_url} 
-                  target="_blank" 
+            <CardContent className="space-y-4 pt-4">
+              <div className="text-xs font-mono bg-black/40 p-3 rounded border border-white/5 flex justify-between items-center">
+                <span className="text-white/40 uppercase">TxID</span>
+                <span className="text-white select-all">
+                  {user.transaction_id}
+                </span>
+              </div>
+
+              <Button
+                asChild
+                variant="outline"
+                className="w-full border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
+              >
+                <a
+                  href={user.screenshot_url}
+                  target="_blank"
                   rel="noopener noreferrer"
-                  className="block w-full bg-black/30 border border-white/5 rounded p-3 mb-4 hover:bg-black/50 transition-colors group"
                 >
-                  <div className="flex items-center justify-center gap-2 text-xs text-[#F4B342]">
-                    <ExternalLink className="w-3 h-3" /> View Payment Screenshot
-                  </div>
+                  <ExternalLink className="mr-2 w-4 h-4" /> View Payment Proof
                 </a>
+              </Button>
+            </CardContent>
 
-                <button 
-                    onClick={() => verifyUser(user.id)}
-                    className="w-full py-2.5 bg-green-600/20 border border-green-600/50 text-green-500 hover:bg-green-600 hover:text-white rounded-lg transition-all text-sm font-bold flex items-center justify-center gap-2"
+            <CardFooter className="pt-0">
+              {user.is_verified ? (
+                <Button
+                  onClick={() => toggleVerify(user.id, false)}
+                  variant="ghost"
+                  className="w-full text-white/30 hover:text-red-400 hover:bg-red-950/20"
                 >
-                    <Check className="w-4 h-4" /> VERIFY USER
-                </button>
-            </div>
+                  <RotateCcw className="mr-2 w-4 h-4" /> Undo Verification
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => toggleVerify(user.id, true)}
+                  className="w-full bg-green-600 hover:bg-green-500 text-white font-bold shadow-[0_0_15px_rgba(22,163,74,0.3)]"
+                >
+                  <Check className="mr-2 w-4 h-4" /> VERIFY USER
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
         ))}
-        
+
         {filtered.length === 0 && (
-          <div className="col-span-full text-center py-20 text-white/30 border-2 border-dashed border-white/5 rounded-xl">
-            All caught up! No pending verifications.
+          <div className="col-span-full py-20 text-center text-white/30 border-2 border-dashed border-white/10 rounded-xl">
+            No participants found matching your criteria.
           </div>
         )}
       </div>
     </div>
-  )
+  );
 }

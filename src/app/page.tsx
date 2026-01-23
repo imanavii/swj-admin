@@ -1,167 +1,358 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { supabase } from "@/app/lib/supabase"
-import { Download, Save, Loader2, Unlock, Lock, PlayCircle, StopCircle, Eye } from "lucide-react"
+import { useState, useEffect } from "react";
+import { supabase } from "@/app/lib/supabase";
+import {
+  Download,
+  Loader2,
+  PlayCircle,
+  Lock,
+  Unlock,
+  Eye,
+  Save,
+  Archive,
+  Search,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import JSZip from "jszip";
 
 export default function AdminDashboard() {
-  const [teams, setTeams] = useState<any[]>([])
-  const [config, setConfig] = useState({ voting_open: false, submissions_open: false })
-  const [loading, setLoading] = useState(true)
+  const [teams, setTeams] = useState<any[]>([]);
+  const [config, setConfig] = useState({
+    voting_open: false,
+    submissions_open: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [zipping, setZipping] = useState(false);
+  const [search, setSearch] = useState(""); // Search State
 
   useEffect(() => {
-    fetchData()
-  }, [])
+    fetchData();
+  }, []);
 
   const fetchData = async () => {
-    // 1. Fetch System Config
-    const { data: configData } = await supabase.from("system_config").select("*").single()
-    if (configData) setConfig(configData)
+    const { data: configData } = await supabase
+      .from("system_config")
+      .select("*")
+      .single();
+    if (configData) setConfig(configData);
 
-    // 2. Fetch Teams + Leaders + PPTs
     const { data } = await supabase
       .from("team")
-      .select(`
-        *,
-        teamparticipant (
-          is_leader,
-          registrations ( name )
-        )
-      `)
-      .order('teamid') // Sort by T-01, T-02
-    
+      .select(`*, teamparticipant ( is_leader, registrations ( name ) )`)
+      .order("teamid");
+
     if (data) {
       const formatted = data.map((t: any) => ({
         ...t,
-        // Find the leader's name safely
-        leaderName: t.teamparticipant?.find((p: any) => p.is_leader)?.registrations?.name || "Unknown"
-      }))
-      setTeams(formatted)
+        leaderName:
+          t.teamparticipant?.find((p: any) => p.is_leader)?.registrations
+            ?.name || "Unknown",
+      }));
+      setTeams(formatted);
     }
-    setLoading(false)
-  }
+    setLoading(false);
+  };
 
-  const toggleConfig = async (key: 'voting_open' | 'submissions_open') => {
-    const newValue = !config[key]
-    setConfig(prev => ({ ...prev, [key]: newValue })) // UI Update
-    await supabase.from("system_config").update({ [key]: newValue }).eq("id", 1) // DB Update
-  }
+  const toggleConfig = async (key: "voting_open" | "submissions_open") => {
+    const newValue = !config[key];
+    setConfig((prev) => ({ ...prev, [key]: newValue }));
+    await supabase
+      .from("system_config")
+      .update({ [key]: newValue })
+      .eq("id", 1);
+  };
 
   const updateSlot = async (id: string, slot: string) => {
-    await supabase.from("team").update({ presentation_slot: slot }).eq("id", id)
-    // No alert needed, it saves silently
-  }
+    await supabase
+      .from("team")
+      .update({ presentation_slot: slot })
+      .eq("id", id);
+  };
 
-  if (loading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-[#F4B342]" /></div>
+  const handleDownloadZip = async () => {
+    const teamsWithPPT = teams.filter((t) => t.presentationlink);
+    if (teamsWithPPT.length === 0)
+      return alert("No presentations to download.");
+
+    setZipping(true);
+    const zip = new JSZip();
+    const folder = zip.folder("SWJ_Presentations");
+
+    try {
+      const promises = teamsWithPPT.map(async (team) => {
+        try {
+          const response = await fetch(team.presentationlink);
+          const blob = await response.blob();
+          const ext =
+            team.presentationlink.split(".").pop().split("?")[0] || "pptx";
+          folder?.file(`${team.teamid}_${team.name}.${ext}`, blob);
+        } catch (err) {
+          console.error(`Failed to download ${team.name}`, err);
+        }
+      });
+
+      await Promise.all(promises);
+
+      const content = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "SWJ_All_Presentations.zip";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error(error);
+      alert("Failed to zip files.");
+    } finally {
+      setZipping(false);
+    }
+  };
+
+  // Filter Logic
+  const filteredTeams = teams.filter(
+    (t) =>
+      t.name.toLowerCase().includes(search.toLowerCase()) ||
+      t.teamid.toLowerCase().includes(search.toLowerCase()) ||
+      t.leaderName.toLowerCase().includes(search.toLowerCase())
+  );
+
+  if (loading)
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#F4B342]" />
+      </div>
+    );
 
   return (
-    <div className="space-y-10">
-      
-      {/* --- KILL SWITCHES --- */}
-      <div>
-        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <PlayCircle className="w-5 h-5 text-[#F4B342]" /> System Controls
+    <div className="space-y-8 pb-20">
+      {/* HEADER + ACTIONS */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-white">
+            Mission Control
+          </h1>
+          <p className="text-white/50">Manage live event state and files.</p>
+        </div>
+
+        <Button
+          onClick={handleDownloadZip}
+          disabled={zipping}
+          className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
+        >
+          {zipping ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Archive className="mr-2 h-4 w-4" />
+          )}
+          {zipping ? "Zipping Files..." : "Download All PPTs (ZIP)"}
+        </Button>
+      </div>
+
+      {/* SYSTEM CONTROLS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card
+          className={`border-2 ${
+            config.submissions_open
+              ? "border-green-500/50 bg-green-950/20"
+              : "border-red-500/50 bg-red-950/20"
+          }`}
+        >
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium text-white">
+              PPT Submissions
+            </CardTitle>
+            {config.submissions_open ? (
+              <Unlock className="h-5 w-5 text-green-400" />
+            ) : (
+              <Lock className="h-5 w-5 text-red-400" />
+            )}
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm font-mono mb-4 flex items-center gap-2">
+              <span className="text-white/50">STATUS:</span>
+              <span
+                className={`font-bold ${
+                  config.submissions_open ? "text-green-400" : "text-red-400"
+                }`}
+              >
+                {config.submissions_open ? "ONLINE (OPEN)" : "OFFLINE (LOCKED)"}
+              </span>
+            </div>
+            <Button
+              onClick={() => toggleConfig("submissions_open")}
+              variant={config.submissions_open ? "default" : "destructive"}
+              className="w-full font-bold"
+            >
+              {config.submissions_open
+                ? "Lock Submissions"
+                : "Unlock Submissions"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card
+          className={`border-2 ${
+            config.voting_open
+              ? "border-green-500/50 bg-green-950/20"
+              : "border-red-500/50 bg-red-950/20"
+          }`}
+        >
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium text-white">
+              Voting System
+            </CardTitle>
+            {config.voting_open ? (
+              <Unlock className="h-5 w-5 text-green-400" />
+            ) : (
+              <Lock className="h-5 w-5 text-red-400" />
+            )}
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm font-mono mb-4 flex items-center gap-2">
+              <span className="text-white/50">STATUS:</span>
+              <span
+                className={`font-bold ${
+                  config.voting_open ? "text-green-400" : "text-red-400"
+                }`}
+              >
+                {config.voting_open ? "ONLINE (OPEN)" : "OFFLINE (LOCKED)"}
+              </span>
+            </div>
+            <Button
+              onClick={() => toggleConfig("voting_open")}
+              variant={config.voting_open ? "default" : "destructive"}
+              className="w-full font-bold"
+            >
+              {config.voting_open ? "Lock Voting" : "Unlock Voting"}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Separator className="bg-white/10" />
+
+      {/* TEAM PRESENTATIONS HEADER + SEARCH */}
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-white">
+          <Eye className="w-6 h-6 text-[#F4B342]" /> Presentations
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* PPT SUBMISSION TOGGLE */}
-          <div className={`p-6 rounded-xl border-2 transition-all ${config.submissions_open ? 'bg-green-900/10 border-green-500/50' : 'bg-red-900/10 border-red-500/50'}`}>
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="font-bold text-lg mb-1">PPT Submissions</h3>
-                <p className={`text-xs font-mono ${config.submissions_open ? 'text-green-400' : 'text-red-400'}`}>
-                  {config.submissions_open ? "STATUS: ONLINE (OPEN)" : "STATUS: OFFLINE (LOCKED)"}
-                </p>
-              </div>
-              <button 
-                onClick={() => toggleConfig('submissions_open')} 
-                className={`p-3 rounded-full border transition-all ${config.submissions_open ? 'bg-green-500 text-black border-green-400' : 'bg-transparent text-red-500 border-red-500 hover:bg-red-500/10'}`}
-              >
-                {config.submissions_open ? <Unlock className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
 
-          {/* VOTING TOGGLE */}
-          <div className={`p-6 rounded-xl border-2 transition-all ${config.voting_open ? 'bg-green-900/10 border-green-500/50' : 'bg-red-900/10 border-red-500/50'}`}>
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="font-bold text-lg mb-1">Voting System</h3>
-                <p className={`text-xs font-mono ${config.voting_open ? 'text-green-400' : 'text-red-400'}`}>
-                  {config.voting_open ? "STATUS: ONLINE (OPEN)" : "STATUS: OFFLINE (LOCKED)"}
-                </p>
-              </div>
-              <button 
-                onClick={() => toggleConfig('voting_open')} 
-                className={`p-3 rounded-full border transition-all ${config.voting_open ? 'bg-green-500 text-black border-green-400' : 'bg-transparent text-red-500 border-red-500 hover:bg-red-500/10'}`}
-              >
-                {config.voting_open ? <Unlock className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-
+        {/* SEARCH BAR */}
+        <div className="relative w-full md:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
+          <Input
+            placeholder="Search Team, ID, Leader..."
+            className="pl-9 bg-[#151515] border-white/20 text-white placeholder:text-white/30 focus:border-[#F4B342]"
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
       </div>
 
-      {/* --- TEAM GRID --- */}
-      <div>
-        <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <Eye className="w-5 h-5 text-[#F4B342]" /> Team Presentations
-        </h2>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {teams.map((team) => (
-            <div key={team.id} className="bg-[#151515] border border-white/5 p-5 rounded-xl hover:border-[#F4B342]/30 transition-colors">
-              
-              {/* Header */}
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="font-bold text-lg text-white leading-tight">{team.name}</h3>
-                  <p className="text-xs text-white/40 mt-1">Leader: {team.leaderName}</p>
+      {/* GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredTeams.map((team) => (
+          <Card
+            key={team.id}
+            className="bg-[#151515] border-white/10 flex flex-col hover:border-white/20 transition-all"
+          >
+            <CardHeader className="pb-3 border-b border-white/5">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <CardTitle className="text-lg text-white">
+                    {team.name}
+                  </CardTitle>
+                  <CardDescription className="text-white/50">
+                    Leader:{" "}
+                    <span className="text-white">{team.leaderName}</span>
+                  </CardDescription>
                 </div>
-                <span className="font-mono text-xs bg-white/5 px-2 py-1 rounded text-[#F4B342] border border-white/5">
+                <Badge
+                  variant="outline"
+                  className="font-mono text-[#F4B342] border-[#F4B342]/30 bg-[#F4B342]/10"
+                >
                   {team.teamid}
-                </span>
+                </Badge>
               </div>
+            </CardHeader>
 
+            <CardContent className="space-y-4 flex-1 pt-4">
               {/* PPT Download */}
-              <div className="mb-4">
+              <div>
                 {team.presentationlink ? (
-                  <a 
-                    href={team.presentationlink} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    className="flex items-center justify-center gap-2 w-full bg-[#00E5FF]/10 text-[#00E5FF] py-2 rounded text-sm font-medium hover:bg-[#00E5FF]/20 transition-colors border border-[#00E5FF]/20"
+                  <Button
+                    asChild
+                    className="w-full bg-[#F4B342] text-black hover:bg-[#e5a63a] font-bold shadow-[0_0_15px_rgba(244,179,66,0.2)]"
                   >
-                    <Download className="w-4 h-4" /> Download PPT
-                  </a>
+                    <a
+                      href={team.presentationlink}
+                      target="_blank"
+                      rel="noreferrer"
+                      download
+                    >
+                      <Download className="mr-2 h-4 w-4" /> Download PPT
+                    </a>
+                  </Button>
                 ) : (
-                  <div className="flex items-center justify-center gap-2 w-full bg-white/5 text-white/30 py-2 rounded text-sm border border-dashed border-white/10 cursor-not-allowed">
-                    No Submission Yet
+                  <div className="flex items-center justify-center h-10 w-full rounded-md border border-dashed border-white/10 bg-white/5 text-sm text-white/30 cursor-not-allowed">
+                    No Submission
                   </div>
                 )}
               </div>
 
               {/* Slot Editor */}
-              <div className="bg-black/30 p-2 rounded-lg border border-white/5">
-                <label className="text-[10px] text-white/30 uppercase tracking-wider block mb-1">Presentation Slot</label>
+              <div className="space-y-2">
+                <Label
+                  htmlFor={`slot-${team.id}`}
+                  className="text-[10px] uppercase text-white/40 tracking-wider"
+                >
+                  PRESENTATION SLOT
+                </Label>
                 <div className="flex gap-2">
-                  <input 
-                    defaultValue={team.presentation_slot}
-                    className="flex-1 bg-transparent text-sm text-white focus:text-[#F4B342] outline-none placeholder:text-white/20"
-                    placeholder="Set Time..."
+                  <Input
                     id={`slot-${team.id}`}
-                    onBlur={(e) => updateSlot(team.id, e.target.value)} // Auto-save on click away
+                    defaultValue={team.presentation_slot}
+                    placeholder="10:00 - 10:15"
+                    className="h-9 font-mono text-sm bg-black border-white/20 text-white focus:border-[#F4B342]"
+                    onBlur={(e) => updateSlot(team.id, e.target.value)}
                   />
-                  <Save className="w-4 h-4 text-white/20" />
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-9 w-9 text-white/50 hover:text-green-500 hover:bg-white/10"
+                  >
+                    <Save className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        ))}
 
-            </div>
-          ))}
-        </div>
+        {filteredTeams.length === 0 && (
+          <div className="col-span-full text-center py-12 text-white/30 border border-dashed border-white/10 rounded-xl">
+            No teams found matching "{search}"
+          </div>
+        )}
       </div>
-
     </div>
-  )
+  );
 }
