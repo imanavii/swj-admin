@@ -9,10 +9,10 @@ import {
   UserCheck,
   ShieldCheck,
   LogOut,
+  Radio,
 } from "lucide-react";
 import "./globals.css";
 
-// --- CHANGE THIS PASSWORD ---
 const ADMIN_PASS = "SWJ-ADMIN-2026";
 
 export default function RootLayout({
@@ -45,7 +45,7 @@ export default function RootLayout({
       localStorage.setItem("swj_admin_session", "true");
       setIsAuth(true);
     } else {
-      alert("ACCESS DENIED: Invalid Passphrase");
+      alert("ACCESS DENIED");
     }
   };
 
@@ -54,7 +54,6 @@ export default function RootLayout({
     setIsAuth(false);
   };
 
-  // --- LOGIN SCREEN ---
   if (!isAuth) {
     return (
       <html lang="en">
@@ -68,10 +67,6 @@ export default function RootLayout({
               <h1 className="text-2xl text-green-500 mb-2 font-bold tracking-widest">
                 MISSION CONTROL
               </h1>
-              <p className="text-green-800 text-xs mb-6">
-                RESTRICTED AREA. AUTHORIZED PERSONNEL ONLY.
-              </p>
-
               <input
                 type="password"
                 className="w-full bg-black border border-green-800 p-3 text-center text-green-500 rounded mb-4 focus:border-green-500 outline-none placeholder:text-green-900"
@@ -90,11 +85,12 @@ export default function RootLayout({
     );
   }
 
-  // --- AUTHENTICATED DASHBOARD LAYOUT ---
+  // --- FIXED LINKS FOR NEW REPO (NO /admin PREFIX) ---
   const navLinks = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/registrations", label: "Registrations", icon: Users },
     { href: "/teams", label: "Manage Teams", icon: ShieldCheck },
+    { href: "/mentors", label: "Mentor Load", icon: Radio }, // <--- Fixed Path
     { href: "/verify", label: "Verification", icon: UserCheck },
   ];
 
@@ -102,7 +98,6 @@ export default function RootLayout({
     <html lang="en">
       <body className="bg-[#0a0a0a] text-white font-sans">
         <div className="min-h-screen flex flex-col md:flex-row">
-          {/* SIDEBAR */}
           <aside className="w-full md:w-64 bg-[#111] border-r border-white/10 p-6 flex flex-col shrink-0">
             <div className="flex items-center gap-3 mb-10">
               <div className="w-8 h-8 bg-[#F4B342] rounded flex items-center justify-center font-bold text-black font-mono">
@@ -142,7 +137,6 @@ export default function RootLayout({
             </button>
           </aside>
 
-          {/* MAIN CONTENT */}
           <main className="flex-1 overflow-y-auto h-screen bg-[#0a0a0a]">
             <div className="p-6 md:p-10 max-w-7xl mx-auto">{children}</div>
           </main>
