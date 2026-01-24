@@ -11,7 +11,6 @@ import {
   Eye,
   Save,
   Archive,
-  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,10 +39,9 @@ export default function AdminDashboard() {
     voting_open: false,
     submissions_open: false,
     mentors_open: false,
-  }); // NEW
+  });
   const [loading, setLoading] = useState(true);
   const [zipping, setZipping] = useState(false);
-  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -58,16 +56,20 @@ export default function AdminDashboard() {
 
     const { data } = await supabase
       .from("team")
-      .select(`*, teamparticipant ( is_leader, registrations ( name ) )`)
+      // IMPORTANT: Fetching Name AND Phone
+      .select(`*, teamparticipant ( is_leader, registrations ( name, phone ) )`)
       .order("teamid");
 
     if (data) {
-      const formatted = data.map((t: any) => ({
-        ...t,
-        leaderName:
-          t.teamparticipant?.find((p: any) => p.is_leader)?.registrations
-            ?.name || "Unknown",
-      }));
+      const formatted = data.map((t: any) => {
+        // Find Leader
+        const leader = t.teamparticipant?.find((p: any) => p.is_leader);
+        return {
+          ...t,
+          leaderName: leader?.registrations?.name || "Unknown",
+          leaderPhone: leader?.registrations?.phone || "No Contact",
+        };
+      });
       setTeams(formatted);
     }
     setLoading(false);
@@ -130,13 +132,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const filteredTeams = teams.filter(
-    (t) =>
-      t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.teamid.toLowerCase().includes(search.toLowerCase()) ||
-      t.leaderName.toLowerCase().includes(search.toLowerCase())
-  );
-
   if (loading)
     return (
       <div className="flex h-screen items-center justify-center">
@@ -146,6 +141,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8 pb-20">
+      {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">
@@ -168,7 +164,7 @@ export default function AdminDashboard() {
         </Button>
       </div>
 
-      {/* SYSTEM CONTROLS */}
+      {/* KILL SWITCHES (3 GRID) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* SUBMISSIONS */}
         <Card
@@ -204,14 +200,12 @@ export default function AdminDashboard() {
               variant={config.submissions_open ? "default" : "destructive"}
               className="w-full"
             >
-              {config.submissions_open
-                ? "Lock Submissions"
-                : "Unlock Submissions"}
+              {config.submissions_open ? "Lock" : "Unlock"}
             </Button>
           </CardContent>
         </Card>
 
-        {/* MENTORS (NEW) */}
+        {/* MENTORS */}
         <Card
           className={`border-2 ${
             config.mentors_open
@@ -245,7 +239,7 @@ export default function AdminDashboard() {
               variant={config.mentors_open ? "default" : "destructive"}
               className="w-full"
             >
-              {config.mentors_open ? "Lock Mentors" : "Unlock Mentors"}
+              {config.mentors_open ? "Lock" : "Unlock"}
             </Button>
           </CardContent>
         </Card>
@@ -284,7 +278,7 @@ export default function AdminDashboard() {
               variant={config.voting_open ? "default" : "destructive"}
               className="w-full"
             >
-              {config.voting_open ? "Lock Voting" : "Unlock Voting"}
+              {config.voting_open ? "Lock" : "Unlock"}
             </Button>
           </CardContent>
         </Card>
@@ -292,100 +286,99 @@ export default function AdminDashboard() {
 
       <Separator className="bg-white/10" />
 
-      {/* TEAM LIST */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-        <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-white">
+      {/* TEAM PRESENTATIONS */}
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight mb-4 flex items-center gap-2 text-white">
           <Eye className="w-6 h-6 text-[#F4B342]" /> Presentations
         </h2>
-        <div className="relative w-full md:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-          <Input
-            placeholder="Search..."
-            className="pl-9 bg-[#151515] border-white/20 text-white placeholder:text-white/30 focus:border-[#F4B342]"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredTeams.map((team) => (
-          <Card
-            key={team.id}
-            className="bg-[#151515] border-white/10 flex flex-col hover:border-white/20 transition-all"
-          >
-            <CardHeader className="pb-3 border-b border-white/5">
-              <div className="flex justify-between items-start">
-                <div className="space-y-1">
-                  <CardTitle className="text-lg text-white">
-                    {team.name}
-                  </CardTitle>
-                  <CardDescription className="text-white/50">
-                    Leader:{" "}
-                    <span className="text-white">{team.leaderName}</span>
-                  </CardDescription>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="font-mono text-[#F4B342] border-[#F4B342]/30 bg-[#F4B342]/10"
-                >
-                  {team.teamid}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4 flex-1 pt-4">
-              <div>
-                {team.presentationlink ? (
-                  <Button
-                    asChild
-                    className="w-full bg-[#F4B342] text-black hover:bg-[#e5a63a] font-bold shadow-[0_0_15px_rgba(244,179,66,0.2)]"
-                  >
-                    <a
-                      href={team.presentationlink}
-                      target="_blank"
-                      rel="noreferrer"
-                      download
-                    >
-                      <Download className="mr-2 h-4 w-4" /> Download PPT
-                    </a>
-                  </Button>
-                ) : (
-                  <div className="flex items-center justify-center h-10 w-full rounded-md border border-dashed border-white/10 bg-white/5 text-sm text-white/30 cursor-not-allowed">
-                    No Submission
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {teams.map((team) => (
+            <Card
+              key={team.id}
+              className="bg-[#151515] border-white/10 flex flex-col hover:border-white/20 transition-all"
+            >
+              <CardHeader className="pb-3 border-b border-white/5">
+                <div className="flex justify-between items-start">
+                  <div className="space-y-1">
+                    <CardTitle className="text-lg text-white">
+                      {team.name}
+                    </CardTitle>
+                    {/* LEADER + PHONE */}
+                    <div className="flex flex-col">
+                      <CardDescription className="text-white/50">
+                        Leader:{" "}
+                        <span className="text-white font-medium">
+                          {team.leaderName}
+                        </span>
+                      </CardDescription>
+                      <span className="text-[10px] text-[#F4B342] font-mono tracking-wider">
+                        {team.leaderPhone}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label
-                  htmlFor={`slot-${team.id}`}
-                  className="text-[10px] uppercase text-white/40 tracking-wider"
-                >
-                  PRESENTATION SLOT
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    id={`slot-${team.id}`}
-                    defaultValue={team.presentation_slot}
-                    placeholder="10:00 - 10:15"
-                    className="h-9 font-mono text-sm bg-black border-white/20 text-white focus:border-[#F4B342]"
-                    onBlur={(e) => updateSlot(team.id, e.target.value)}
-                  />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-9 w-9 text-white/50 hover:text-green-500 hover:bg-white/10"
+                  <Badge
+                    variant="outline"
+                    className="font-mono text-[#F4B342] border-[#F4B342]/30 bg-[#F4B342]/10"
                   >
-                    <Save className="h-4 w-4" />
-                  </Button>
+                    {team.teamid}
+                  </Badge>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {filteredTeams.length === 0 && (
-          <div className="col-span-full text-center py-12 text-white/30 border border-dashed border-white/10 rounded-xl">
-            No teams found matching "{search}"
-          </div>
-        )}
+              </CardHeader>
+
+              <CardContent className="space-y-4 flex-1 pt-4">
+                {/* PPT Download */}
+                <div>
+                  {team.presentationlink ? (
+                    <Button
+                      asChild
+                      className="w-full bg-[#F4B342] text-black hover:bg-[#e5a63a] font-bold shadow-[0_0_15px_rgba(244,179,66,0.2)]"
+                    >
+                      <a
+                        href={team.presentationlink}
+                        target="_blank"
+                        rel="noreferrer"
+                        download
+                      >
+                        <Download className="mr-2 h-4 w-4" /> Download PPT
+                      </a>
+                    </Button>
+                  ) : (
+                    <div className="flex items-center justify-center h-10 w-full rounded-md border border-dashed border-white/10 bg-white/5 text-sm text-white/30 cursor-not-allowed">
+                      No Submission
+                    </div>
+                  )}
+                </div>
+
+                {/* Slot Editor */}
+                <div className="space-y-2">
+                  <Label
+                    htmlFor={`slot-${team.id}`}
+                    className="text-[10px] uppercase text-white/40 tracking-wider"
+                  >
+                    PRESENTATION SLOT
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id={`slot-${team.id}`}
+                      defaultValue={team.presentation_slot}
+                      placeholder="10:00 - 10:15"
+                      className="h-9 font-mono text-sm bg-black border-white/20 text-white focus:border-[#F4B342]"
+                      onBlur={(e) => updateSlot(team.id, e.target.value)}
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-9 w-9 text-white/50 hover:text-green-500 hover:bg-white/10"
+                    >
+                      <Save className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
     </div>
   );
