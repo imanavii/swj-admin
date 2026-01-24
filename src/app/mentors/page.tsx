@@ -34,7 +34,7 @@ export default function AdminMentorsPage() {
       .select("*")
       .order("name");
 
-    // 2. Get Requests (FETCH ALL STATUSES)
+    // 2. Get Requests (ALL STATUSES)
     const { data: queueData } = await supabase
       .from("mentorshipqueue")
       .select(`*, team:teamid ( id, name, room_number )`)
@@ -43,7 +43,7 @@ export default function AdminMentorsPage() {
     if (mentorsData) {
       const mentorsWithLoad = mentorsData.map((m) => {
         const safeQueue = queueData || [];
-        const mId = String(m.id); // Ensure string comparison
+        const mId = String(m.id);
 
         // Filter Lists
         const activeSessions = safeQueue.filter(
@@ -56,7 +56,7 @@ export default function AdminMentorsPage() {
           (q) => String(q.mentorid) === mId && q.status === "CLOSED"
         );
 
-        // History Logic (Deduplicate teams)
+        // Deduplicate History
         const completedMap = new Map();
         rawCompleted.forEach((req) => {
           const tId = req.team?.id || "unknown";
@@ -75,14 +75,14 @@ export default function AdminMentorsPage() {
     setLoading(false);
   };
 
-  const startSession = async (reqId: string, mentorId: string) => {
-    const { data, error } = await supabase.rpc("start_mentor_session", {
-      p_request_id: reqId,
-      p_mentor_id: mentorId,
-    });
-    if (error) alert(error.message);
-    else if (data === "MENTOR_BUSY")
-      alert("Mentor has reached 7 active teams.");
+  // ADMIN FORCE START (Bypasses Limits)
+  const startSession = async (reqId: string) => {
+    const { error } = await supabase
+      .from("mentorshipqueue")
+      .update({ status: "IN_PROGRESS" })
+      .eq("id", reqId);
+
+    if (error) alert("Error: " + error.message);
     else fetchData();
   };
 
@@ -115,7 +115,7 @@ export default function AdminMentorsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {mentors.map((mentor) => {
-          const load = mentor.waitingList.length; // Count Queue Size for Load
+          const load = mentor.waitingList.length; // Using Queue size for Load Badge context
           const limit = 7;
           const isBusy = load >= limit;
 
@@ -173,7 +173,7 @@ export default function AdminMentorsPage() {
                         >
                           <div>
                             <p className="text-sm text-white font-bold">
-                              {session.team?.name || "Unknown Team"}
+                              {session.team?.name || "Unknown"}
                             </p>
                             <p className="text-[11px] text-white/50 mt-0.5 font-mono">
                               Room {session.team?.room_number || "?"}
@@ -196,7 +196,7 @@ export default function AdminMentorsPage() {
 
                 <Separator className="bg-white/5" />
 
-                {/* 2. WAITING QUEUE */}
+                {/* 2. WAITING LIST */}
                 <div className="p-5">
                   <h4 className="text-[10px] text-white/40 font-bold uppercase tracking-widest mb-4 flex items-center justify-between">
                     <span className="flex items-center gap-2">
@@ -220,7 +220,7 @@ export default function AdminMentorsPage() {
                         >
                           <div className="flex flex-col">
                             <span className="text-sm text-white/80 font-medium">
-                              {req.team?.name}
+                              {req.team?.name || "Unknown"}
                             </span>
                             <span className="text-[9px] text-white/30 font-mono">
                               {new Date(req.createdat).toLocaleTimeString([], {
@@ -230,23 +230,24 @@ export default function AdminMentorsPage() {
                             </span>
                           </div>
 
-                          {isBusy ? (
-                            <Badge
-                              variant="secondary"
-                              className="text-[9px] bg-red-900/20 text-red-500 hover:bg-red-900/20"
-                            >
-                              FULL
-                            </Badge>
-                          ) : (
+                          <div className="flex items-center gap-2">
+                            {isBusy && (
+                              <Badge
+                                variant="secondary"
+                                className="text-[9px] bg-red-900/20 text-red-500 hover:bg-red-900/20"
+                              >
+                                FULL
+                              </Badge>
+                            )}
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-7 px-3 text-[10px] bg-white/10 hover:bg-green-600 hover:text-white font-medium"
-                              onClick={() => startSession(req.id, mentor.id)}
+                              className="h-7 px-3 text-[10px] bg-green-600 hover:bg-green-500 text-white font-medium"
+                              onClick={() => startSession(req.id)}
                             >
                               Accept
                             </Button>
-                          )}
+                          </div>
                         </div>
                       ))
                     )}
