@@ -44,7 +44,7 @@ export default function AdminMentorsPage() {
     // 2. Get Requests (FIXED JOIN SYNTAX)
     const { data: queueData, error: qError } = await supabase
       .from("mentorshipqueue")
-      .select(`*, team:teamid ( name, room_number )`) // <--- FIXED HERE
+      .select(`*, team:teamid!inner ( name, room_number )`)
       .neq("status", "CLOSED")
       .order("created_at");
 
