@@ -39,10 +39,11 @@ export default function AdminDashboard() {
   const [config, setConfig] = useState({
     voting_open: false,
     submissions_open: false,
-  });
+    mentors_open: false,
+  }); // NEW
   const [loading, setLoading] = useState(true);
   const [zipping, setZipping] = useState(false);
-  const [search, setSearch] = useState(""); // Search State
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -72,7 +73,9 @@ export default function AdminDashboard() {
     setLoading(false);
   };
 
-  const toggleConfig = async (key: "voting_open" | "submissions_open") => {
+  const toggleConfig = async (
+    key: "voting_open" | "submissions_open" | "mentors_open"
+  ) => {
     const newValue = !config[key];
     setConfig((prev) => ({ ...prev, [key]: newValue }));
     await supabase
@@ -127,7 +130,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // Filter Logic
   const filteredTeams = teams.filter(
     (t) =>
       t.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -144,7 +146,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8 pb-20">
-      {/* HEADER + ACTIONS */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">
@@ -168,7 +169,8 @@ export default function AdminDashboard() {
       </div>
 
       {/* SYSTEM CONTROLS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* SUBMISSIONS */}
         <Card
           className={`border-2 ${
             config.submissions_open
@@ -194,13 +196,13 @@ export default function AdminDashboard() {
                   config.submissions_open ? "text-green-400" : "text-red-400"
                 }`}
               >
-                {config.submissions_open ? "ONLINE (OPEN)" : "OFFLINE (LOCKED)"}
+                {config.submissions_open ? "ONLINE" : "OFFLINE"}
               </span>
             </div>
             <Button
               onClick={() => toggleConfig("submissions_open")}
               variant={config.submissions_open ? "default" : "destructive"}
-              className="w-full font-bold"
+              className="w-full"
             >
               {config.submissions_open
                 ? "Lock Submissions"
@@ -209,6 +211,46 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
 
+        {/* MENTORS (NEW) */}
+        <Card
+          className={`border-2 ${
+            config.mentors_open
+              ? "border-green-500/50 bg-green-950/20"
+              : "border-red-500/50 bg-red-950/20"
+          }`}
+        >
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-lg font-medium text-white">
+              Mentor Portal
+            </CardTitle>
+            {config.mentors_open ? (
+              <Unlock className="h-5 w-5 text-green-400" />
+            ) : (
+              <Lock className="h-5 w-5 text-red-400" />
+            )}
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm font-mono mb-4 flex items-center gap-2">
+              <span className="text-white/50">STATUS:</span>
+              <span
+                className={`font-bold ${
+                  config.mentors_open ? "text-green-400" : "text-red-400"
+                }`}
+              >
+                {config.mentors_open ? "ONLINE" : "OFFLINE"}
+              </span>
+            </div>
+            <Button
+              onClick={() => toggleConfig("mentors_open")}
+              variant={config.mentors_open ? "default" : "destructive"}
+              className="w-full"
+            >
+              {config.mentors_open ? "Lock Mentors" : "Unlock Mentors"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* VOTING */}
         <Card
           className={`border-2 ${
             config.voting_open
@@ -234,13 +276,13 @@ export default function AdminDashboard() {
                   config.voting_open ? "text-green-400" : "text-red-400"
                 }`}
               >
-                {config.voting_open ? "ONLINE (OPEN)" : "OFFLINE (LOCKED)"}
+                {config.voting_open ? "ONLINE" : "OFFLINE"}
               </span>
             </div>
             <Button
               onClick={() => toggleConfig("voting_open")}
               variant={config.voting_open ? "default" : "destructive"}
-              className="w-full font-bold"
+              className="w-full"
             >
               {config.voting_open ? "Lock Voting" : "Unlock Voting"}
             </Button>
@@ -250,24 +292,21 @@ export default function AdminDashboard() {
 
       <Separator className="bg-white/10" />
 
-      {/* TEAM PRESENTATIONS HEADER + SEARCH */}
+      {/* TEAM LIST */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
         <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-white">
           <Eye className="w-6 h-6 text-[#F4B342]" /> Presentations
         </h2>
-
-        {/* SEARCH BAR */}
         <div className="relative w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
           <Input
-            placeholder="Search Team, ID, Leader..."
+            placeholder="Search..."
             className="pl-9 bg-[#151515] border-white/20 text-white placeholder:text-white/30 focus:border-[#F4B342]"
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
 
-      {/* GRID */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredTeams.map((team) => (
           <Card
@@ -293,9 +332,7 @@ export default function AdminDashboard() {
                 </Badge>
               </div>
             </CardHeader>
-
             <CardContent className="space-y-4 flex-1 pt-4">
-              {/* PPT Download */}
               <div>
                 {team.presentationlink ? (
                   <Button
@@ -317,8 +354,6 @@ export default function AdminDashboard() {
                   </div>
                 )}
               </div>
-
-              {/* Slot Editor */}
               <div className="space-y-2">
                 <Label
                   htmlFor={`slot-${team.id}`}
@@ -346,7 +381,6 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         ))}
-
         {filteredTeams.length === 0 && (
           <div className="col-span-full text-center py-12 text-white/30 border border-dashed border-white/10 rounded-xl">
             No teams found matching "{search}"

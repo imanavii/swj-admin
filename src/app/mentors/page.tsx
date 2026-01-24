@@ -28,12 +28,13 @@ export default function AdminMentorsPage() {
   }, []);
 
   const fetchData = async () => {
+    // 1. Get Mentors
     const { data: mentorsData } = await supabase
       .from("mentor")
       .select("*")
       .order("name");
 
-    // Fetch EVERYTHING (Open, In_Progress, Closed)
+    // 2. Get Requests (FETCH ALL STATUSES)
     const { data: queueData } = await supabase
       .from("mentorshipqueue")
       .select(`*, team:teamid ( id, name, room_number )`)
@@ -42,21 +43,20 @@ export default function AdminMentorsPage() {
     if (mentorsData) {
       const mentorsWithLoad = mentorsData.map((m) => {
         const safeQueue = queueData || [];
-        const mId = String(m.id);
+        const mId = String(m.id); // Ensure string comparison
 
+        // Filter Lists
         const activeSessions = safeQueue.filter(
           (q) => String(q.mentorid) === mId && q.status === "IN_PROGRESS"
         );
         const waitingList = safeQueue.filter(
           (q) => String(q.mentorid) === mId && q.status === "OPEN"
         );
-
-        // Process Completed Sessions (Deduplicated)
         const rawCompleted = safeQueue.filter(
           (q) => String(q.mentorid) === mId && q.status === "CLOSED"
         );
 
-        // Group by Team ID to count occurrences
+        // History Logic (Deduplicate teams)
         const completedMap = new Map();
         rawCompleted.forEach((req) => {
           const tId = req.team?.id || "unknown";
@@ -115,7 +115,7 @@ export default function AdminMentorsPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {mentors.map((mentor) => {
-          const load = mentor.activeSessions.length;
+          const load = mentor.waitingList.length; // Count Queue Size for Load
           const limit = 7;
           const isBusy = load >= limit;
 
@@ -145,7 +145,7 @@ export default function AdminMentorsPage() {
                         : "text-[#F4B342] border-[#F4B342]/30 bg-[#F4B342]/10"
                     }`}
                   >
-                    {load} / {limit} ACTIVE
+                    {load} / {limit} QUEUE
                   </Badge>
                 </div>
               </div>
@@ -153,7 +153,7 @@ export default function AdminMentorsPage() {
               <Separator className="bg-white/5" />
 
               <CardContent className="p-0 flex-1 flex flex-col">
-                {/* 1. ACTIVE SESSIONS (Brightest) */}
+                {/* 1. ACTIVE SESSIONS */}
                 <div className="p-5 flex-1 bg-white/[0.02]">
                   <h4 className="text-[10px] text-[#F4B342] font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
                     <Zap className="w-3 h-3 fill-current" /> Live Sessions
@@ -173,9 +173,9 @@ export default function AdminMentorsPage() {
                         >
                           <div>
                             <p className="text-sm text-white font-bold">
-                              {session.team?.name}
+                              {session.team?.name || "Unknown Team"}
                             </p>
-                            <p className="text-[10px] text-white/50 mt-0.5 font-mono">
+                            <p className="text-[11px] text-white/50 mt-0.5 font-mono">
                               Room {session.team?.room_number || "?"}
                             </p>
                           </div>
@@ -196,7 +196,7 @@ export default function AdminMentorsPage() {
 
                 <Separator className="bg-white/5" />
 
-                {/* 2. WAITING LIST (Standard Visibility) */}
+                {/* 2. WAITING QUEUE */}
                 <div className="p-5">
                   <h4 className="text-[10px] text-white/40 font-bold uppercase tracking-widest mb-4 flex items-center justify-between">
                     <span className="flex items-center gap-2">
@@ -241,7 +241,7 @@ export default function AdminMentorsPage() {
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-6 px-3 text-[10px] bg-white/10 hover:bg-green-600 hover:text-white font-medium border border-white/5"
+                              className="h-7 px-3 text-[10px] bg-white/10 hover:bg-green-600 hover:text-white font-medium"
                               onClick={() => startSession(req.id, mentor.id)}
                             >
                               Accept
@@ -255,7 +255,7 @@ export default function AdminMentorsPage() {
 
                 <Separator className="bg-white/5" />
 
-                {/* 3. HISTORY / COMPLETED (Dimmed) */}
+                {/* 3. HISTORY */}
                 <div className="p-5 bg-black/40">
                   <h4 className="text-[10px] text-white/20 font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
                     <History className="w-3 h-3" /> Completed History
@@ -269,7 +269,7 @@ export default function AdminMentorsPage() {
                     )}
                     {mentor.completedList.map((item: any) => (
                       <div
-                        key={item.team?.id}
+                        key={item.id}
                         className="text-[10px] text-white/40 bg-white/5 px-2 py-1 rounded border border-white/5 flex items-center gap-1"
                       >
                         {item.team?.name}
